@@ -12,6 +12,7 @@ function registerEngagementRoutes(app, dependencies) {
     commentsDb,
     clicksDb,
     leadsDb,
+    leadDelivery,
     chatDb,
     telegram,
     asyncHandler,
@@ -23,17 +24,44 @@ function registerEngagementRoutes(app, dependencies) {
     logger,
   } = dependencies;
 
-  // ===== APPLICATION FORM =====
+  async function acceptLead(req, res, fields, requireConsent) {
+    res.set('Cache-Control', 'no-store');
+    if (requireConsent && fields.consent !== true) {
+      return res.status(400).json({ error: 'Необходимо согласие на обработку данных' });
+    }
+    const lead = {
+      name: String(fields.name || '').trim().slice(0, 120),
+      phone: String(fields.phone || '').trim().slice(0, 40),
+      issue: String(fields.issue || 'other').trim().slice(0, 160),
+      question: String(fields.question || '').trim().slice(0, 2000),
+      page: String(fields.page || '/').trim().slice(0, 300),
+      source: String(fields.source || '').trim().slice(0, 120),
+      campaign: String(fields.campaign || '').trim().slice(0, 160),
+    };
+    if (!/^\d{10,15}$/.test(lead.phone.replace(/\D/g, ''))) {
+      return res.status(400).json({ error: 'Укажите корректный номер телефона' });
+    }
+    if (!leadsDb) {
+      return res.status(503).json({ error: 'Не удалось сохранить заявку. Напишите нам в WhatsApp.' });
+    }
+    try {
+      await leadsDb.recordLead(lead);
+    } catch (_) {
+      logger.warn('[Leads] Unable to persist a submission');
+      return res.status(503).json({ error: 'Не удалось сохранить заявку. Напишите нам в WhatsApp.' });
+    }
+    res.json({ ok: true });
+    // Best effort immediately; the persisted entry will also be retried by the worker.
+    void leadDelivery?.flush();
+  }
+
+  // Compatibility with cached homepages still using the original endpoint.
   app.post('/api/application', leadLimiter, asyncHandler(async (req, res) => {
-    const { name, phone, bank, description } = req.body;
-    if (!name || !phone) {
+    const { name, phone, bank, description } = req.body || {};
+    if (!String(name || '').trim() || !phone) {
       return res.status(400).json({ error: 'Имя и телефон обязательны' });
     }
-    const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown';
-    const ua = req.headers['user-agent'] || '';
-    logger.info(`Новая заявка: ${name}, ${phone}, банк: ${bank || '—'}`);
-    telegram.notifyApplication({ name, phone, bank, description }, ip, ua);
-    res.json({ ok: true });
+    return acceptLead(req, res, { name, phone, issue: bank, question: description, page: '/' }, false);
   }));
 
   // ===== CLICK TRACKING =====
@@ -190,39 +218,7 @@ function registerEngagementRoutes(app, dependencies) {
   // ===== LEAD FORM (chatbot / contact form) =====
 
   app.post('/api/lead', leadLimiter, asyncHandler(async (req, res) => {
-    const { name, phone, issue, question, page, source, campaign, consent } = req.body || {};
-    if (consent !== true) return res.status(400).json({ error: 'Необходимо согласие на обработку данных' });
-    const safeName = String(name || '').trim().slice(0, 120);
-    const safePhone = String(phone || '').trim().slice(0, 40);
-    const phoneDigits = safePhone.replace(/\D/g, '');
-    const safeIssue = String(issue || 'other').trim().slice(0, 160);
-    const safeQuestion = String(question || '').trim().slice(0, 2000);
-    const safePage = String(page || '/').trim().slice(0, 300);
-    const safeSource = String(source || '').trim().slice(0, 120);
-    const safeCampaign = String(campaign || '').trim().slice(0, 160);
-    if (phoneDigits.length < 10 || phoneDigits.length > 15) {
-      return res.status(400).json({ error: 'Укажите корректный номер телефона' });
-    }
-    const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown';
-    const ua = req.headers['user-agent'] || '';
-    const lead = {
-      name: safeName,
-      phone: safePhone,
-      issue: safeIssue,
-      question: safeQuestion,
-      page: safePage,
-      source: safeSource,
-      campaign: safeCampaign,
-    };
-    if (leadsDb) {
-      try {
-        await leadsDb.recordLead({ ...lead, ip, ua });
-      } catch (error) {
-        logger.warn('Lead storage failed: ' + error.message);
-      }
-    }
-    telegram.notifyLead(lead, ip, ua);
-    res.json({ ok: true });
+    return acceptLead(req, res, req.body || {}, true);
   }));
 
   const chatSendLimiter = new Map(); // sessionId -> [timestamps]

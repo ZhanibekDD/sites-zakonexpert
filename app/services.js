@@ -4,6 +4,7 @@ const axios = require('axios');
 const { createKgdCounterpartyClient } = require('../modules/kgd-counterparty');
 const { createGoszakupClient } = require('../modules/goszakup');
 const { createCompanyCheckService } = require('../modules/company-check-sources');
+const { createLeadDelivery } = require('../modules/lead-delivery');
 
 const telegram = require('../modules/telegram');
 
@@ -101,7 +102,8 @@ function createServices(dependencies) {
   let chatDb = null;
   try { chatDb = require('../modules/chat-db'); } catch (e) { logger.warn('chat-db not loaded: ' + e.message); }
 
-  return { telegram, newsDb, newsImporter, notariesDb, importNotaries, refreshNotariesRegistry, bailiffsDb, importBailiffs, commentsDb, companiesDb, regionLabel, lawsDb, clicksDb, leadsDb, chatDb, kgdCounterparty, goszakup, companyCheckService };
+  const leadDelivery = createLeadDelivery({ leadsDb, telegram, logger });
+  return { telegram, newsDb, newsImporter, notariesDb, importNotaries, refreshNotariesRegistry, bailiffsDb, importBailiffs, commentsDb, companiesDb, regionLabel, lawsDb, clicksDb, leadsDb, leadDelivery, chatDb, kgdCounterparty, goszakup, companyCheckService };
 }
 
 module.exports = { createServices };

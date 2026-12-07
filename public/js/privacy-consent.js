@@ -44,7 +44,8 @@
     loadScriptOnce('https://mc.yandex.ru/metrika/tag.js?id=110748931');
     window.ym(110748931, 'init', {
       ssr: true,
-      webvisor: true,
+      // Legal forms may contain client details. Measure visits without session replay.
+      webvisor: false,
       clickmap: true,
       ecommerce: 'dataLayer',
       referrer: document.referrer,

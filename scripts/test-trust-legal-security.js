@@ -115,16 +115,20 @@ const staleAnalyticsScriptRefs = userFacingFiles
 assert.deepStrictEqual(staleAnalyticsScriptRefs, [],
   `stale analytics-events.js cache keys remain in: ${staleAnalyticsScriptRefs.join(', ')}`);
 
+const privacyAsset = require('../modules/release-config').assets.find(asset => asset.startsWith('/js/privacy-consent.js?'));
+assert.ok(privacyAsset, 'release must include a versioned privacy script');
 const stalePrivacyScriptRefs = userFacingFiles
   .filter(filename => /\.(?:html|ejs)$/i.test(filename))
   .filter(filename => {
     const source = fs.readFileSync(filename, 'utf8');
-    return /(?:^|\/)js\/privacy-consent\.js\?v=/.test(source)
-      && !/(?:^|\/)js\/privacy-consent\.js\?v=20260828-1/.test(source);
+    return [...source.matchAll(/\/js\/privacy-consent\.js(?:\?[^"'\s]*)?/g)]
+      .some(([reference]) => reference !== privacyAsset);
   })
   .map(filename => path.relative(ROOT, filename));
 assert.deepStrictEqual(stalePrivacyScriptRefs, [],
   `stale privacy-consent.js cache keys remain in: ${stalePrivacyScriptRefs.join(', ')}`);
+const privacyScript = fs.readFileSync(path.join(ROOT, 'public/js/privacy-consent.js'), 'utf8');
+assert.match(privacyScript, /webvisor:\s*false/, 'legal forms must not enable session replay');
 
 const floatingButtonMarkup = userFacingFiles
   .filter(filename => /\.(?:html|ejs)$/i.test(filename))
