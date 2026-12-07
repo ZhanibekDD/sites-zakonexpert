@@ -232,7 +232,7 @@ function notifyApplication(data, ip, ua) {
   send(lines.join('\n')).catch(() => {});
 }
 
-function notifyLead(data, ip, ua) {
+function notifyLead(data) {
   const issue_label = {
     arrest:   '💳 Арест счёта / карты',
     auto:     '🚗 Запрет на авто',
@@ -251,12 +251,11 @@ function notifyLead(data, ip, ua) {
     data.question ? `💬 Вопрос: ${esc(data.question)}` : null,
     data.page ? `📄 Страница: ${esc(pageLabel(data.page) || data.page)}` : null,
     data.source ? `📡 Источник: ${esc(data.source)}${data.campaign ? ` / ${esc(data.campaign)}` : ''}` : null,
+    data._id ? `🔖 Номер заявки: <code>${esc(data._id)}</code>` : null,
     ``,
     `⏰ ${now()}`,
-    `🌐 IP: <code>${esc(String(ip || '').split(',')[0].trim())}</code>`,
-    `📱 ${esc(device(ua))}`,
   ].filter(Boolean);
-  send(lines.join('\n')).catch(() => {});
+  return send(lines.join('\n'));
 }
 
 // ── Live chat widget message ──────────────────────────────────────────────────

@@ -205,7 +205,7 @@
   <link rel="stylesheet" href="/css/home-pechat.css?v=20261010-2">
 </head>
 <body class="zr-home">
-<script src="/js/privacy-consent.js?v=20260828-1"></script>
+<script src="/js/privacy-consent.js?v=20261207-1"></script>
 <header class="site-header">
   <div class="landing-container nav-shell">
     <a class="brand" href="/">
@@ -794,15 +794,15 @@
         <p class="zr-fine">Мы работаем в рамках законодательства Республики Казахстан. Возможность снятия ограничений зависит от основания взыскания, стадии исполнительного производства, документов взыскателя и действий ЧСИ или нотариуса. После анализа честно объясняем реальные варианты и не даём необоснованных обещаний.</p>
       </div>
       <div class="zr-apply__form">
-          <form class="ze-form" id="application-form-el" novalidate>
+          <form class="ze-form" id="application-form-el" method="post" action="/api/lead">
             <div class="row g-3">
               <div class="col-sm-6">
                 <label class="ze-label" for="app-name">Имя *</label>
-                <input class="ze-input" type="text" id="app-name" name="name" placeholder="Ваше имя" required>
+                <input class="ze-input ym-disable-keys" type="text" id="app-name" name="name" placeholder="Ваше имя" autocomplete="name" maxlength="120" required>
               </div>
               <div class="col-sm-6">
                 <label class="ze-label" for="app-phone">Телефон *</label>
-                <input class="ze-input" type="tel" id="app-phone" name="phone" placeholder="+7 (___) ___-__-__" required>
+                <input class="ze-input ym-disable-keys" type="tel" id="app-phone" name="phone" placeholder="+7 (___) ___-__-__" autocomplete="tel" maxlength="40" required>
               </div>
               <div class="col-12">
                 <label class="ze-label" for="app-bank">Банк / тип ограничения</label>
@@ -822,19 +822,24 @@
               </div>
               <div class="col-12">
                 <label class="ze-label" for="app-desc">Краткое описание ситуации</label>
-                <textarea class="ze-input" id="app-desc" name="description" rows="3" placeholder="Опишите кратко: что именно заблокировано, кто взыскатель, если знаете…"></textarea>
+                <textarea class="ze-input ym-disable-keys" id="app-desc" name="description" rows="3" maxlength="2000" placeholder="Опишите, что заблокировано. Не указывайте ИИН и реквизиты карты."></textarea>
               </div>
               <div class="col-12">
+                <noscript><p class="ze-form-note">Для отправки формы нужен JavaScript. Если он выключен, <a href="https://wa.me/77003097566">напишите нам в WhatsApp</a>.</p></noscript>
+                <div class="mb-2">
+                  <label class="ze-form-note"><input type="checkbox" name="consent" required> Согласен(на) на обработку данных для ответа на заявку согласно <a href="/privacy">политике конфиденциальности</a>.</label>
+                </div>
                 <button type="submit" class="btn-landing w-100" style="font-size:1rem;padding:0.85rem 2rem;">
-                  <i class="bi bi-send me-2"></i> Получить проверку
+                  <i class="bi bi-send me-2"></i> Отправить заявку
                 </button>
-                <p class="ze-form-note mt-2">Нажимая кнопку, вы соглашаетесь с <a href="/privacy">политикой конфиденциальности</a>. Данные защищены.</p>
+                <p class="ze-form-note mt-2" id="app-form-status" role="status"></p>
+                <a class="d-none" id="app-form-fallback" href="https://wa.me/77003097566" target="_blank" rel="noopener">Написать напрямую в WhatsApp</a>
               </div>
             </div>
           </form>
-          <div id="app-form-success" class="ze-form-success d-none">
+          <div id="app-form-success" class="ze-form-success d-none" tabindex="-1">
             <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="9 12 11 14 15 10"/></svg>
-            <h3>Заявка отправлена!</h3>
+            <h3>Заявка принята</h3>
             <p>Мы свяжемся с вами в ближайшее время. Пока можете написать в <a href="https://wa.me/77003097566" target="_blank" rel="noopener">WhatsApp</a>.</p>
           </div>
       </div>
@@ -935,40 +940,7 @@
 <script src="/js/results-v2.js?v=20261010-1"></script>
 <script src="/js/analytics-events.js?v=20260828-2"></script>
 <script src="js/main.js?v=20261009-1"></script>
-<script>
-// Application form handler
-const appForm = document.getElementById('application-form-el');
-const appSuccess = document.getElementById('app-form-success');
-if (appForm) {
-  appForm.addEventListener('submit', function(e) {
-    e.preventDefault();
-    const name = document.getElementById('app-name').value.trim();
-    const phone = document.getElementById('app-phone').value.trim();
-    if (!name || !phone) return;
-    const bank = document.getElementById('app-bank').value;
-    const desc = document.getElementById('app-desc').value.trim();
-
-    // Отправляем на сервер (Telegram уведомление)
-    fetch('/api/application', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, phone, bank, description: desc }),
-    }).catch(() => {});
-
-    // Открываем WhatsApp
-    const msg = encodeURIComponent(
-      'Заявка с сайта ZakonExpert\n' +
-      'Имя: ' + name + '\n' +
-      'Телефон: ' + phone + '\n' +
-      (bank ? 'Банк/тип: ' + bank + '\n' : '') +
-      (desc ? 'Описание: ' + desc : '')
-    );
-    window.open('https://wa.me/77003097566?text=' + msg, '_blank');
-    appForm.classList.add('d-none');
-    if (appSuccess) appSuccess.classList.remove('d-none');
-  });
-}
-</script>
+<script src="/js/application-form.js?v=20261207-1" defer></script>
 <script src="/js/chatbot.js?v=20261010-1" defer></script>
 </body>
 </html>

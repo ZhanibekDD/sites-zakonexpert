@@ -9,8 +9,26 @@ const db = Datastore.create({
 });
 enableAutocompaction(db);
 
-async function recordLead({ name, phone, issue, question, page, source, campaign, ip, ua }) {
-  return db.insert({ name, phone, issue, question, page, source, campaign, ip, ua, ts: Date.now(), status: 'new' });
+async function recordLead({ name, phone, issue, question, page, source, campaign }) {
+  const ts = Date.now();
+  return db.insert({
+    name, phone, issue, question, page, source, campaign, ts, status: 'new',
+    notificationDueAt: ts, notificationAttempts: 0,
+  });
+}
+
+function getDueNotifications(now, limit) {
+  return db.find({ notificationDueAt: { $lte: now } }).sort({ notificationDueAt: 1 }).limit(limit);
+}
+
+function markNotificationDelivered(id, now) {
+  return db.update({ _id: id }, {
+    $set: { notificationDeliveredAt: now }, $unset: { notificationDueAt: true },
+  });
+}
+
+function rescheduleNotification(id, when) {
+  return db.update({ _id: id }, { $set: { notificationDueAt: when }, $inc: { notificationAttempts: 1 } });
 }
 
 async function getRecent(limit = 10) {
@@ -45,4 +63,7 @@ async function purgeOlderThan(cutoff) {
   return db.remove({ ts: { $lt: cutoff } }, { multi: true });
 }
 
-module.exports = { recordLead, getRecent, getCount, getSummary, purgeOlderThan, summarizeLeads };
+module.exports = {
+  recordLead, getDueNotifications, markNotificationDelivered, rescheduleNotification,
+  getRecent, getCount, getSummary, purgeOlderThan, summarizeLeads,
+};

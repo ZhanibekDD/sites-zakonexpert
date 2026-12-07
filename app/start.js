@@ -11,6 +11,7 @@ function startServer() {
   const { PORT, EGOV_API_KEY, BACKGROUND_JOBS_ENABLED } = config;
   const { kgdCounterparty, goszakup, telegram } = services;
   startBackgroundJobs({ ...config, ...services, logger });
+  services.leadDelivery.start();
   return app.listen(PORT, '0.0.0.0', () => {
     logger.info(`ZakonExpert сервер запущен на порту ${PORT}`);
     logger.info(`EGOV_API_KEY: ${EGOV_API_KEY ? 'задан ✓' : 'НЕ ЗАДАН — проверка ИИН не будет работать!'}`);
