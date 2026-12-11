@@ -190,6 +190,16 @@ async function run() {
     for (const catalog of ['/courts', '/mfo', '/lombards', '/collectors']) {
       await expectLeanCatalog(catalog);
     }
+    const senimCard = await fetch(`${origin}/mfo/mikrofinansovaya-organizatsiya-senim-credit`);
+    assert(senimCard.status === 200, 'Senim Credit card is unavailable');
+    const senimHtml = await senimCard.text();
+    assert(senimHtml.includes('tel:+77273454702') && senimHtml.includes('https://kviku.kz/'),
+      'Senim Credit card must show the official hotline and its source');
+    assert(senimHtml.includes('Ергалиева Гульмира Конусбаевна')
+      && senimHtml.includes('https://kompra.kz/organization/221040020140'),
+      'Senim Credit card must show the corrected leader and source');
+    assert(!/77027170008|702\D*717\D*00\D*08|АМИРОВА АНЕЛЬ БИРЖАНКЫЗЫ/i.test(senimHtml),
+      'Senim Credit card still publishes disputed data');
     await expectRetiredLawyerRoutes();
 
     const reviewsAlias = await fetch(`${origin}/otzyvy`, { redirect: 'manual' });

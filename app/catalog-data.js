@@ -3,6 +3,7 @@
 const path = require('path');
 const fs = require('fs');
 const { applyRegistryPrivacyOverride } = require('../modules/registry-privacy');
+const { getCompanyCorrection } = require('../modules/company-corrections');
 const { ROOT_DIR } = require('./paths');
 
 function createCatalogData() {
@@ -408,6 +409,8 @@ function createCatalogData() {
       const lombardSlugs = new Set();
       rows.forEach(r => {
         const cat = (r['Категория'] || '').trim();
+        const bin = r['БИН'] || '';
+        const correction = cat === 'МФО' ? getCompanyCorrection(bin) : null;
         const entryName = (r['Название (реестр АРРФР)'] || '')
           .trim()
           .replace(/^[«»"'“”]+/, '')
@@ -417,11 +420,12 @@ function createCatalogData() {
           .trim();
         const entry = {
           name: entryName,
-          slug: slugify(entryName) || 'bin-' + (r['БИН'] || ''),
+          slug: slugify(entryName) || 'bin-' + bin,
           nameFull: r['Полное название (гос. регистр)'] || '',
-          bin: r['БИН'] || '',
+          bin,
           address: r['Юридический адрес'] || '',
-          leader: r['Руководитель'] || '',
+          leader: correction?.leaderRu ?? correction?.leaderDisplayRu ?? (r['Руководитель'] || ''),
+          leaderSourceUrl: correction?.leaderSourceUrl || '',
           note: cleanScrapedNote(r['Примечание']),
         };
         if (cat === 'МФО') _mfoCache.mfo.push(entry);

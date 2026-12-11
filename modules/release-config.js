@@ -1,7 +1,7 @@
 'use strict';
 
 module.exports = Object.freeze({
-  id: '2026-12-07-reliable-site-leads',
+  id: '2026-12-11-senim-credit-directory-fix',
   assets: Object.freeze([
     '/js/privacy-consent.js?v=20261207-1',
     '/js/site.js?v=20261126-1',
