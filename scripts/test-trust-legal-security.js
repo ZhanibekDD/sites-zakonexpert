@@ -104,12 +104,15 @@ const staleChatbotScriptRefs = userFacingFiles
 assert.deepStrictEqual(staleChatbotScriptRefs, [],
   `stale chatbot.js cache keys remain in: ${staleChatbotScriptRefs.join(', ')}`);
 
+const analyticsScriptAsset = require('../modules/release-config').assets
+  .find(asset => asset.startsWith('/js/analytics-events.js?v='));
+assert(analyticsScriptAsset, 'release manifest must version the shared analytics script');
 const staleAnalyticsScriptRefs = userFacingFiles
   .filter(filename => /\.(?:html|ejs)$/i.test(filename))
   .filter(filename => {
     const source = fs.readFileSync(filename, 'utf8');
-    return /(?:^|\/)js\/analytics-events\.js/.test(source)
-      && !/(?:^|\/)js\/analytics-events\.js\?v=20260828-2/.test(source);
+    const references = source.match(/\/js\/analytics-events\.js(?:\?[^"'\s<>]+)?/g) || [];
+    return references.some(reference => reference !== analyticsScriptAsset);
   })
   .map(filename => path.relative(ROOT, filename));
 assert.deepStrictEqual(staleAnalyticsScriptRefs, [],

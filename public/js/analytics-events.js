@@ -29,6 +29,22 @@
       window.ym(YM_COUNTER_ID, 'reachGoal', goalName, safeParams);
     } catch (err) { /* noop — never block the click that triggered this */ }
   }
+  // One goal per genuine activation of the current business line. Do not
+  // derive the match from the broader click_phone tracker or send the href.
+  if (!window.__zeMainPhoneGoalListenerInstalled) {
+    document.addEventListener('click', function (e) {
+      if (!e.isTrusted) return;
+      var target = e.target;
+      if (target && target.nodeType === 3) target = target.parentElement;
+      if (target && typeof target.closest === 'function' && target.closest('a[href="tel:+77003097566"]')) {
+        sendYandexGoal('ze_main_phone_click');
+      }
+    }, { capture: true, passive: true });
+    window.__zeMainPhoneGoalListenerInstalled = true;
+  }
+
+  // Some layouts only opt into this goal; keep their other analytics unchanged.
+  if (document.currentScript && document.currentScript.hasAttribute('data-ze-phone-goal-only')) return;
   window.ZE_sendYandexGoal = sendYandexGoal;
 
   // Track-event types that also count as Metrika conversion goals — 1:1 by name.

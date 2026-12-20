@@ -116,7 +116,12 @@ const analyticsContext = {
   setTimeout,
 };
 vm.runInNewContext(analyticsSource, analyticsContext, { filename: 'public/js/analytics-events.js' });
-clickHandlers[0]({ target: { closest() { return companyLink; } } });
+for (const clickHandler of clickHandlers) {
+  clickHandler({
+    isTrusted: true,
+    target: { closest(selector) { return selector === '[data-company-whatsapp]' ? companyLink : null; } },
+  });
+}
 assert.strictEqual(analyticsPayloads.length, 1);
 assert.strictEqual(analyticsPayloads[0].page, '/en/company/7137221');
 assert(!JSON.stringify(analyticsPayloads[0]).includes('alfa-pravo'),
