@@ -1,6 +1,9 @@
 <IfModule mod_rewrite.c>
     RewriteEngine On
 
+    # Do not serve stale copies of the withdrawn complaint template on Plesk.
+    RewriteRule ^(?:downloads|download-document)/zhaloba-na-deystviya-chsi\.(?:pdf|docx)(?:/|$) - [G,END,NC]
+
     # Match the original request so Apache's internal index lookup stays local.
     RewriteCond %{THE_REQUEST} "\s/+index\.html[?\s]"
     RewriteRule ^index\.html$ https://zakonexpert.kz/ [R=301,END,NE]

@@ -129,6 +129,63 @@ async function expectRetiredLawyerRoutes() {
   }
 }
 
+async function expectChsiAppealCorrection() {
+  const articleResponse = await fetch(origin + '/zhaloba-na-chsi');
+  const article = await articleResponse.text();
+  assert(articleResponse.status === 200, 'The CHSI appeal article must remain available');
+  assert(article.includes('id="poryadok-obzhalovaniya"')
+    && article.includes('10 рабочих дней со дня получения решения по жалобе')
+    && article.includes('специализированный районный или приравненный к нему административный суд'),
+  'The article must show the corrected deadline and administrative jurisdiction');
+  assert(!/3\s*месяц|РАСО|руководител[а-я]+\s+ЧСИ|1\s*рабочего\s*дня|Скачать образец жалобы/iu.test(article),
+    'The article or its structured data still contains old guidance');
+  const faq = [...article.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)]
+    .map(([, json]) => JSON.parse(json)).find(item => item['@type'] === 'FAQPage');
+  assert(faq?.mainEntity.some(item =>
+    item.acceptedAnswer.text.includes('региональную палату частных судебных исполнителей по территориальности')),
+  'FAQ markup must show the correct first step');
+  assert(faq?.mainEntity.some(item =>
+    item.acceptedAnswer.text.includes('10 рабочих дней со дня получения решения по жалобе')),
+  'FAQ markup must show the corrected calculation of the court deadline');
+  for (const item of faq.mainEntity) {
+    assert(article.includes('>' + item.name + '</button>')
+      && article.includes('<p>' + item.acceptedAnswer.text + '</p>'),
+    'FAQ markup and the visible answers must match');
+  }
+
+  const retired = 'zhaloba-na-deystviya-chsi';
+  const documents = await (await fetch(origin + '/dokumenty')).text();
+  const card = documents.match(/id="shablon-zhaloby-na-chsi">([\s\S]+?)<\/article>/)?.[1];
+  assert(card?.includes('Шаблон временно недоступен')
+    && card.includes('href="/zhaloba-na-chsi#poryadok-obzhalovaniya"'),
+  'The withdrawn template card must link to the current procedure');
+  assert(!card.includes(' download') && !documents.includes(retired),
+    'The documents catalog must not link to the retired files');
+  assert((documents.match(/href="\/download-document\/[^"]+\.pdf"/g) || []).length === 5
+    && (documents.match(/href="\/download-document\/[^"]+\.docx"/g) || []).length === 5,
+  'All five unaffected templates must remain downloadable in both formats');
+  for (const format of ['pdf', 'docx']) {
+    assert(!fs.existsSync(path.join(__dirname, '..', 'public', 'downloads', retired + '.' + format)),
+      'A retired file remains in public/downloads');
+    for (const prefix of ['downloads', 'download-document']) {
+      for (const method of ['GET', 'HEAD']) {
+        for (const name of [retired + '.' + format, '%7A' + retired.slice(1) + '.' + format + '?old=1']) {
+          const url = '/' + prefix + '/' + name;
+          const response = await fetch(origin + url, { method, redirect: 'manual' });
+          assert(response.status === 410 && !response.headers.has('content-disposition'),
+            method + ' ' + url + ' must be blocked before sending a file');
+          assert(response.headers.get('cache-control') === 'no-store',
+            method + ' ' + url + ' must not cache the withdrawal response');
+          await response.text();
+        }
+      }
+      const unaffected = await fetch(origin + '/' + prefix + '/zayavlenie-chsi-oznakomlenie-s-ip.' + format,
+        { method: 'HEAD' });
+      assert(unaffected.status === 200, 'An unrelated CHSI template was blocked');
+    }
+  }
+}
+
 async function run() {
   try {
     await waitForServer();
@@ -182,6 +239,7 @@ async function run() {
       '/css/sms-analyzer.css',
     ];
     for (const route of routes) await expectGet(route);
+    await expectChsiAppealCorrection();
     for (const removedProfile of ['/advocate', '/mediator']) {
       const response = await fetch(`${origin}${removedProfile}`, { redirect: 'manual' });
       assert(response.status === 410, `${removedProfile}: expected 410, received ${response.status}`);

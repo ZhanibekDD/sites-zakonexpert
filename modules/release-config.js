@@ -1,7 +1,7 @@
 'use strict';
 
 module.exports = Object.freeze({
-  id: '2026-12-20-restore-direct-calls',
+  id: '2026-12-20-fix-chsi-appeal-content',
   assets: Object.freeze([
     '/js/privacy-consent.js?v=20261207-1',
     '/js/site.js?v=20261126-1',

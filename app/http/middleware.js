@@ -154,6 +154,22 @@ function installMiddleware(app, dependencies) {
   // would have served it to anyone who requested the URL directly).
   app.use('/data', (req, res) => res.status(404).end());
 
+  // Block both download routes before static serving or download logging.
+  // The files are removed from Git, but a copy deployment may leave them on disk.
+  app.use((req, res, next) => {
+    let requestPath;
+    try {
+      requestPath = path.posix.normalize(decodeURIComponent(req.path).replace(/\\/g, '/'));
+    } catch (_) {
+      return next();
+    }
+    if (!/^\/(?:downloads|download-document)\/zhaloba-na-deystviya-chsi\.(?:pdf|docx)(?:\/|$)/i.test(requestPath)) {
+      return next();
+    }
+    return res.status(410).set('Cache-Control', 'no-store')
+      .type('text/plain').send('Устаревший шаблон снят с публикации.');
+  });
+
   app.use(express.static(path.join(ROOT_DIR, 'public'), {
     extensions: ['html'],
     setHeaders(res, filePath) {
