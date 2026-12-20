@@ -2,6 +2,8 @@
 
 const fs = require('fs');
 const path = require('path');
+const assert = require('node:assert/strict');
+const { load } = require('cheerio');
 
 const ROOT = path.join(__dirname, '..');
 const SEARCH_ROOTS = ['public', 'views', 'modules', 'docs'];
@@ -78,6 +80,26 @@ if (!siteScript.includes('ZE_getLeadAttribution') || !chatbotScript.includes('ZE
 for (const [locale, source] of [['ru', contactRu], ['kk', contactKk]]) {
   if (!/name="phone"[^>]*required/.test(source)) {
     throw new Error(`${locale} contact form must require a callback phone number.`);
+  }
+}
+
+for (const [file, hero, label] of [
+  ['index.html', '.zp-hero__alt', 'Позвонить'],
+  ['index_kz.html', '.zp-hero__alt', 'Қоңырау шалу'],
+  ['services.html', '.page-hero .inline-links', 'Позвонить'],
+  ['services_kz.html', '.page-hero .inline-links', 'Қоңырау шалу'],
+  ['snyatie-aresta-so-scheta.html', '.zg-hero-grid .zg-actions', 'Позвонить'],
+  ['arest-kaspi.html', '.legal-actions', 'Позвонить'],
+]) {
+  const $ = load(fs.readFileSync(path.join(ROOT, 'public', file), 'utf8'));
+  const call = $(hero).first().find('a.ze-direct-call');
+  assert.equal(call.length, 1, `${file}: one direct call link near the main heading`);
+  assert.equal(call.attr('href'), `tel:+${EXPECTED_RAW}`, `${file}: calls the official number`);
+  assert.equal(call.text().trim(), `${label}: ${EXPECTED_DISPLAY}`, `${file}: visible label and number`);
+  assert.equal(call.closest('form').length, 0, `${file}: calls without submitting a form`);
+  if (hero === '.zp-hero__alt') {
+    assert.equal($(hero).next().attr('id'), 'search-form', `${file}: contact options appear before IIN form`);
+    assert($(hero).find(`a[href^="${OFFICIAL_WHATSAPP_LINK}?"]`).length, `${file}: retains direct WhatsApp`);
   }
 }
 
