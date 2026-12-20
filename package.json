@@ -34,7 +34,7 @@
     "test:sms-analyzer": "node scripts/test-sms-analyzer.js",
     "test:main-js": "node scripts/test-main-js.js",
     "test:company-conversion": "node scripts/test-company-conversion.js",
-    "test:contact": "node scripts/test-contact-number.js",
+    "test:contact": "node scripts/test-contact-number.js && node --test scripts/test-main-phone-goal.js",
     "test:adsense": "node scripts/test-adsense.js",
     "test:yandex-ads": "node scripts/test-yandex-ads.js",
     "test:trust-legal-security": "node scripts/test-trust-legal-security.js",
