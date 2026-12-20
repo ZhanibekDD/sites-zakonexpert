@@ -1,7 +1,7 @@
 'use strict';
 
 module.exports = Object.freeze({
-  id: '2026-12-11-senim-credit-directory-fix',
+  id: '2026-12-20-restore-direct-calls',
   assets: Object.freeze([
     '/js/privacy-consent.js?v=20261207-1',
     '/js/site.js?v=20261126-1',
@@ -10,6 +10,7 @@ module.exports = Object.freeze({
   ]),
   requiredHomepageText: Object.freeze([
     'Оставить заявку',
+    'Позвонить:',
     '+7 (700) 309-75-66',
   ]),
 });
